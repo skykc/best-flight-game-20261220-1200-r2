@@ -3,7 +3,7 @@
 // codex (kedalaman kampanye), hangar (fix-vs-borrow). Query ?shot= memilih
 // layar yang sama untuk screenshot render asli dari kode game sendiri.
 
-import { createCampaign, frontDecisionChoices } from "./game-state.js";
+import { createCampaign, frontDecisionChoices, payloadChoiceOptions } from "./game-state.js";
 import { CORE_MISSIONS, MISSION_TYPES } from "./data-missions.js";
 import { stepFlight, ashDensityAt, judgeLanding, goAroundCost } from "./flight-model.js";
 import { drawWorld } from "./render-world.js";
@@ -59,6 +59,7 @@ function handleCommandKey(key) {
   else if (key === "k") campaign.screen = "cockpit";
   else if (key === " ") campaign.paused = !campaign.paused;
   else if (key === "1" || key === "2") chooseDecision(Number(key));
+  else if ((key === "3" || key === "4") && campaign.screen === "hangar") choosePayload(Number(key) - 3);
   else if (key === "b") dropLoad();
   else if (key === "g") goAround();
 }
@@ -108,6 +109,17 @@ function chooseDecision(which) {
     advanceToNextMission();
     campaign.screen = "cover";
   }
+}
+
+// Pilihan muatan hangar: berat, drag, dan EGT berubah berangka sesuai
+// opsi yang dipilih, lalu pesan akibatnya tampil di pita bawah.
+function choosePayload(index) {
+  const option = payloadChoiceOptions(campaign)[index];
+  const f = campaign.flight;
+  f.weightKg = option.weightAfterKg;
+  f.faultDragPct += option.dragDeltaPct;
+  f.egtC += option.egtDeltaC;
+  campaign.message = `${option.label}: berat ${option.weightAfterKg} kg, drag +${option.dragDeltaPct}%, EGT +${option.egtDeltaC}°C — ${option.note}.`;
 }
 
 // Sortie berikutnya: misi inti bergeser, checklist dan jendela direset,

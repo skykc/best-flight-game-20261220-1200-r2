@@ -14,6 +14,14 @@ kerusakan permukaan menambah drag, dan part pinjaman dari pesawat posko lain
 mengubah suhu, drag, dan berat berangka. Setiap keputusan besar — terobos
 front vs memutar, commit vs go-around, perbaiki sendiri vs pinjam part —
 ditampilkan dengan forecast yang aritmetikanya tutup sebelum kamu memilih.
+Forecast per leg route menunjukkan angin dan densitas abu tiap leg,
+recorder kokpit menggambar EGT yang memanjat dan filter yang menurun
+sepanjang sortie, papan status armada menunjukkan pesawat lain yang siap,
+rusak, atau meminjam part, dan pilihan muatan sebelum berangkat mengubah
+berat, drag, dan EGT berangka. Katalog refit hangar berlabel efek fisik
+nyata per kategori: kapasitas filter, EGT jelajah, bahan bakar, daya
+angkat winch, jarak pandang ring, error heading, drag rangka, dan lama
+korban stabil.
 
 ## Skala kampanye
 
@@ -29,7 +37,8 @@ sortie evakuasi di lereng gunung berapi senja.
 Buka `game/index.html` di browser desktop (atau jalankan `node serve.ts`).
 W/S throttle, panah atas/bawah pitch, panah kiri/kanan atau A/D belok,
 mouse tahan+geser ikut membelokkan, 1/2 atau klik untuk keputusan berbiaya,
-B buang beban, G go-around, F terbang, K kokpit, C codex, H hangar,
+B buang beban, G go-around, 3/4 pilihan muatan di hangar,
+F terbang, K kokpit, C codex, H hangar,
 spasi jeda. Game berjalan offline dari file-nya sendiri.
 
 ## Struktur source

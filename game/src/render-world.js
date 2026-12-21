@@ -17,15 +17,16 @@ export const PALETTE = {
 // Menggambar seluruh dunia di belakang HUD untuk layar terbang.
 export function drawWorld(ctx, campaign, timeSec, variant) {
   drawSky(ctx);
-  drawVolcano(ctx, timeSec);
-  drawRidgeLayer(ctx, 430, PALETTE.ridgeFar, 26, 0.7);
+  drawRidgeLayer(ctx, 500, PALETTE.ridgeFar, 22, 0.7);
+  drawVolcanoConeWithLava(ctx, timeSec, variant);
   drawAshFront(ctx, timeSec);
-  drawRidgeLayer(ctx, 520, PALETTE.ridgeMid, 40, 1.7);
-  drawVillageLights(ctx);
+  drawRidgeLayer(ctx, 586, PALETTE.ridgeMid, 26, 1.7);
+  drawDashedEvacRouteToRing(ctx, timeSec, variant);
   drawTargetRingAndRunway(ctx, timeSec, variant);
-  drawRidgeLayer(ctx, 640, PALETTE.ridgeNear, 34, 3.1);
+  drawRidgeLayer(ctx, 664, PALETTE.ridgeNear, 20, 3.1);
+  drawVillageAtVolcanoFoot(ctx);
   drawSarAircraft(ctx, campaign, timeSec, variant);
-  drawAshParticles(ctx, timeSec);
+  drawWindStreaksAndAsh(ctx, timeSec);
 }
 
 // Langit gradien senja dengan matahari rendah di kiri gunung.
@@ -47,63 +48,134 @@ function drawSky(ctx) {
   ctx.beginPath(); ctx.arc(300, 330, 34, 0, Math.PI * 2); ctx.fill();
 }
 
-// Gunung berapi besar kanan-tengah: kerucut, kawah menyala, sungai lava,
-// dan kolom abu miring tertiup angin ke barat.
-function drawVolcano(ctx, timeSec) {
-  const peakX = 768, peakY = 150, baseY = 560;
-  const cone = ctx.createLinearGradient(peakX - 330, baseY, peakX + 330, baseY);
-  cone.addColorStop(0, "#4a2c44");
-  cone.addColorStop(0.5, "#2e1c38");
-  cone.addColorStop(1, "#1e1229");
+// Gunung berapi besar di tengah frame: kerucut lebar berlapis lereng abu
+// yang siluetnya jelas melawan langit senja, kawah menyala di puncak,
+// aliran lava menuruni lereng mengikuti bentuk kerucut, dan kepulan abu
+// miring tertiup angin. Kerucut digambar terang di sisi matahari supaya
+// bentuk gunung terbaca utuh bahkan di thumbnail kecil.
+function drawVolcanoConeWithLava(ctx, timeSec, variant) {
+  const peakX = 642, peakY = 112, baseY = 632;
+  // Halo terang di belakang puncak agar siluet kerucut lepas dari langit.
+  const halo = ctx.createRadialGradient(peakX, peakY + 60, 30, peakX, peakY + 60, 430);
+  halo.addColorStop(0, "rgba(255,166,88,0.50)");
+  halo.addColorStop(0.55, "rgba(255,122,60,0.18)");
+  halo.addColorStop(1, "rgba(255,122,60,0)");
+  ctx.fillStyle = halo;
+  ctx.fillRect(peakX - 450, 0, 900, 620);
+  // Badan kerucut: lereng kiri kena cahaya senja, kanan lebih gelap.
+  const cone = ctx.createLinearGradient(peakX - 430, baseY, peakX + 430, baseY);
+  cone.addColorStop(0, "#8a4a52");
+  cone.addColorStop(0.34, "#5d3049");
+  cone.addColorStop(0.62, "#3c2140");
+  cone.addColorStop(1, "#241430");
   ctx.fillStyle = cone;
   ctx.beginPath();
-  ctx.moveTo(peakX - 360, baseY);
-  ctx.quadraticCurveTo(peakX - 150, 300, peakX - 52, peakY + 18);
-  ctx.lineTo(peakX + 58, peakY + 18);
-  ctx.quadraticCurveTo(peakX + 170, 310, peakX + 370, baseY);
+  ctx.moveTo(peakX - 452, baseY);
+  ctx.quadraticCurveTo(peakX - 196, 396, peakX - 74, peakY + 26);
+  ctx.lineTo(peakX + 78, peakY + 26);
+  ctx.quadraticCurveTo(peakX + 204, 404, peakX + 452, baseY);
   ctx.closePath(); ctx.fill();
-  // Garis lereng / jurang lahar dingin.
-  ctx.strokeStyle = "rgba(20,12,28,0.55)";
-  ctx.lineWidth = 7;
-  for (let i = -3; i <= 3; i++) {
+  // Lapisan lereng abu bertingkat mengikuti kontur kerucut.
+  const slopeBands = [
+    [0.22, "rgba(255,190,140,0.12)"], [0.42, "rgba(20,12,30,0.18)"],
+    [0.62, "rgba(255,170,120,0.08)"], [0.82, "rgba(16,10,26,0.22)"],
+  ];
+  for (const [t, color] of slopeBands) {
+    const y = peakY + 40 + t * (baseY - peakY - 60);
+    const half = 84 + t * 352;
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.moveTo(peakX + i * 26, peakY + 40);
-    ctx.quadraticCurveTo(peakX + i * 74, 360, peakX + i * 112, baseY - 8);
-    ctx.stroke();
+    ctx.moveTo(peakX - half, y + 34);
+    ctx.quadraticCurveTo(peakX, y - 26, peakX + half, y + 34);
+    ctx.lineTo(peakX + half - 26, y + 58);
+    ctx.quadraticCurveTo(peakX, y + 6, peakX - half + 26, y + 58);
+    ctx.closePath(); ctx.fill();
   }
-  // Kawah menyala.
-  const crater = ctx.createRadialGradient(peakX, peakY + 16, 4, peakX, peakY + 16, 74);
-  crater.addColorStop(0, "#fff3b0");
-  crater.addColorStop(0.4, PALETTE.lavaHot);
-  crater.addColorStop(0.75, PALETTE.lava);
-  crater.addColorStop(1, "rgba(255,80,20,0)");
-  ctx.fillStyle = crater;
-  ctx.beginPath(); ctx.ellipse(peakX, peakY + 18, 76, 26, 0, 0, Math.PI * 2); ctx.fill();
-  // Sungai lava menuruni lereng kiri menuju lembah.
-  ctx.lineCap = "round";
-  for (const [width, color] of [[15, "rgba(255,90,20,0.85)"], [7, PALETTE.lava], [3, PALETTE.lavaHot]]) {
-    ctx.strokeStyle = color; ctx.lineWidth = width;
-    ctx.beginPath();
-    ctx.moveTo(peakX - 30, peakY + 34);
-    ctx.bezierCurveTo(peakX - 110, 280, peakX - 70, 360, peakX - 150, 450);
-    ctx.bezierCurveTo(peakX - 205, 510, peakX - 170, 540, peakX - 215, baseY);
-    ctx.stroke();
-  }
-  // Cabang lava kanan lebih pendek.
-  ctx.strokeStyle = PALETTE.lava; ctx.lineWidth = 6;
+  // Garis tepi kerucut menyala tipis: siluet gunung tidak tenggelam kabut.
+  ctx.strokeStyle = "rgba(255,179,92,0.75)";
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(peakX + 38, peakY + 36);
-  ctx.bezierCurveTo(peakX + 110, 260, peakX + 86, 340, peakX + 150, 430);
+  ctx.moveTo(peakX - 452, baseY);
+  ctx.quadraticCurveTo(peakX - 196, 396, peakX - 74, peakY + 26);
+  ctx.moveTo(peakX + 78, peakY + 26);
+  ctx.quadraticCurveTo(peakX + 204, 404, peakX + 452, baseY);
   ctx.stroke();
-  // Kolom abu miring dari kawah ke barat laut.
-  for (let i = 0; i < 26; i++) {
-    const t = i / 26;
-    const cx = peakX - t * 430 + Math.sin(timeSec * 0.4 + i) * 9;
-    const cy = peakY - 8 - t * 96 + Math.cos(i * 1.7) * 12;
-    const r = 26 + t * 86;
-    ctx.fillStyle = `rgba(168,152,150,${0.34 - t * 0.16})`;
+  // Jurang lahar dingin menuruni lereng dari bibir kawah ke kaki.
+  ctx.strokeStyle = "rgba(18,10,26,0.60)";
+  ctx.lineWidth = 8;
+  for (let i = -4; i <= 4; i++) {
+    if (i === 0) continue;
+    ctx.beginPath();
+    ctx.moveTo(peakX + i * 22, peakY + 46);
+    ctx.quadraticCurveTo(peakX + i * 66, 360, peakX + i * 104, baseY - 10);
+    ctx.stroke();
+  }
+  // Garis cahaya di punggungan antar-jurang.
+  ctx.strokeStyle = "rgba(255,205,160,0.28)";
+  ctx.lineWidth = 3;
+  for (let i = -4; i <= 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(peakX + i * 22 + 12, peakY + 52);
+    ctx.quadraticCurveTo(peakX + i * 66 + 34, 360, peakX + i * 104 + 52, baseY - 14);
+    ctx.stroke();
+  }
+  // Bibir kawah: cincin batuan gelap dengan lava menyala di dalamnya,
+  // menempel di puncak kerucut, bukan elips melayang.
+  ctx.fillStyle = "#2a1626";
+  ctx.beginPath(); ctx.ellipse(peakX, peakY + 24, 92, 30, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(255,179,92,0.9)";
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(peakX, peakY + 24, 92, 30, 0, 0, Math.PI * 2); ctx.stroke();
+  const crater = ctx.createRadialGradient(peakX, peakY + 22, 4, peakX, peakY + 22, 80);
+  crater.addColorStop(0, "#fff3b0");
+  crater.addColorStop(0.45, PALETTE.lavaHot);
+  crater.addColorStop(0.8, PALETTE.lava);
+  crater.addColorStop(1, "rgba(200,60,16,0.9)");
+  ctx.fillStyle = crater;
+  ctx.beginPath(); ctx.ellipse(peakX, peakY + 23, 78, 23, 0, 0, Math.PI * 2); ctx.fill();
+  // Aliran lava menuruni lereng mengikuti bentuk kerucut sampai kaki:
+  // sungai utama kiri, cabang tengah, dan cabang kanan lebih pendek.
+  ctx.lineCap = "round";
+  const lavaFlows = [
+    { from: -44, bend: -150, foot: -268, width: 17 },
+    { from: -8, bend: -52, foot: -96, width: 11 },
+    { from: 46, bend: 138, foot: 238, width: 13 },
+    { from: 18, bend: 66, foot: 118, width: 7 },
+  ];
+  for (const flow of lavaFlows) {
+    for (const [width, color] of [
+      [flow.width, "rgba(255,90,20,0.80)"],
+      [flow.width * 0.55, PALETTE.lava],
+      [flow.width * 0.26, PALETTE.lavaHot],
+    ]) {
+      ctx.strokeStyle = color; ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(peakX + flow.from, peakY + 40);
+      ctx.bezierCurveTo(
+        peakX + flow.bend * 0.5, 268,
+        peakX + flow.bend * 1.18, 420,
+        peakX + flow.foot, baseY - 6);
+      ctx.stroke();
+    }
+    // Genangan lava menyala di kaki aliran.
+    ctx.fillStyle = "rgba(255,122,26,0.85)";
+    ctx.beginPath();
+    ctx.ellipse(peakX + flow.foot, baseY - 4, flow.width * 1.7, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Kepulan abu dari kawah: gumpalan naik lalu miring tertiup angin barat,
+  // cukup tembus pandang supaya kerucut di bawahnya tetap terbaca.
+  for (let i = 0; i < 30; i++) {
+    const t = i / 30;
+    const cx = peakX + 6 - t * 380 + Math.sin(timeSec * 0.4 + i) * 10;
+    const cy = peakY - 6 - t * 74 + Math.cos(i * 1.7) * 11;
+    const r = 22 + t * 74;
+    ctx.fillStyle = `rgba(186,168,162,${0.40 - t * 0.22})`;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
   }
+  ctx.fillStyle = "rgba(245,234,217,0.92)";
+  ctx.font = "bold 15px system-ui, sans-serif";
+  ctx.fillText("← KOLOM ABU DARI KAWAH", variant === "cockpit" ? 392 : 232, peakY + 40);
   // Bara beterbangan di atas kawah.
   ctx.fillStyle = PALETTE.lavaHot;
   for (let i = 0; i < 22; i++) {
@@ -126,30 +198,70 @@ function drawRidgeLayer(ctx, baseY, color, amp, seed) {
   ctx.closePath(); ctx.fill();
 }
 
-// Front abu: dinding kabut kelabu melintang di depan pesawat.
+// Front abu: dinding kabut kelabu melintang di depan pesawat, sengaja
+// tipis di tengah supaya siluet kerucut dan lava tetap terlihat tembus.
 function drawAshFront(ctx, timeSec) {
-  for (let i = 0; i < 30; i++) {
-    const cx = 430 + i * 26 + Math.sin(timeSec * 0.6 + i * 1.3) * 14;
-    const cy = 300 + Math.sin(i * 2.1) * 62;
-    const r = 58 + (i % 5) * 17;
-    ctx.fillStyle = `rgba(196,180,168,${0.09 + (i % 4) * 0.03})`;
+  for (let i = 0; i < 26; i++) {
+    const cx = 300 + i * 30 + Math.sin(timeSec * 0.6 + i * 1.3) * 14;
+    const cy = 318 + Math.sin(i * 2.1) * 54;
+    const r = 46 + (i % 5) * 14;
+    ctx.fillStyle = `rgba(205,190,178,${0.05 + (i % 4) * 0.018})`;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.fillStyle = "rgba(245,234,217,0.85)";
+  ctx.fillStyle = "rgba(245,234,217,0.95)";
   ctx.font = "bold 15px system-ui, sans-serif";
-  ctx.fillText("FRONT ABU BARAT SENJA · densitas 0,75", 560, 218);
+  ctx.fillText("FRONT ABU BARAT SENJA · densitas 0,75", 238, 238);
 }
 
-// Lampu desa dan pos di lereng bawah.
-function drawVillageLights(ctx) {
-  ctx.fillStyle = "#ffd98a";
-  for (let i = 0; i < 70; i++) {
-    const x = (i * 173) % VIEW_W;
-    const y = 545 + ((i * 89) % 120);
-    ctx.globalAlpha = 0.35 + (i % 5) * 0.13;
-    ctx.fillRect(x, y, 3, 3);
+// Desa dan lampu pos di kaki gunung: rumah beratap dengan jendela menyala
+// bergerombol di dua sisi ring evakuasi, bukan titik acak di kabut.
+function drawVillageAtVolcanoFoot(ctx) {
+  const clusters = [
+    { x: 268, y: 586, count: 9 }, { x: 872, y: 578, count: 8 },
+    { x: 392, y: 622, count: 7 }, { x: 1010, y: 618, count: 7 },
+  ];
+  for (const cluster of clusters) {
+    for (let i = 0; i < cluster.count; i++) {
+      const hx = cluster.x + (i % 5) * 34 + ((i * 13) % 9);
+      const hy = cluster.y + Math.floor(i / 5) * 30;
+      ctx.fillStyle = "#1d1428";
+      ctx.fillRect(hx, hy, 24, 16);
+      ctx.fillStyle = "#3a2030";
+      ctx.beginPath();
+      ctx.moveTo(hx - 3, hy); ctx.lineTo(hx + 12, hy - 11); ctx.lineTo(hx + 27, hy);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#ffd98a";
+      ctx.fillRect(hx + 5, hy + 6, 5, 6);
+      ctx.fillRect(hx + 15, hy + 6, 5, 6);
+    }
   }
-  ctx.globalAlpha = 1;
+  ctx.fillStyle = "rgba(245,234,217,0.9)";
+  ctx.font = "bold 13.5px system-ui, sans-serif";
+  ctx.fillText("DESA KAKI LERENG", 24, 642);
+  ctx.fillText("lampu pos menyala", 24, 660);
+}
+
+// Jalur route evakuasi putus-putus dari pesawat menuju ring target,
+// dengan penanda leg dan arah angin di sepanjang koridor.
+function drawDashedEvacRouteToRing(ctx, timeSec, variant) {
+  const ringX = variant === "cockpit" ? 640 : 716;
+  const ringY = variant === "cockpit" ? 430 : 470;
+  ctx.strokeStyle = "rgba(127,216,232,0.95)";
+  ctx.lineWidth = 3.5;
+  ctx.setLineDash([13, 11]);
+  ctx.lineDashOffset = -timeSec * 26;
+  ctx.beginPath();
+  ctx.moveTo(238, 612);
+  ctx.bezierCurveTo(380, 520, 520, 560, ringX - 70, ringY + 18);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = PALETTE.cyan;
+  for (const [x, y] of [[238, 612], [420, 548], [ringX - 70, ringY + 18]]) {
+    ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.font = "bold 13.5px system-ui, sans-serif";
+  if (variant === "cockpit") ctx.fillText("ROUTE EVAKUASI → RING", 396, 566);
+  else ctx.fillText("ROUTE EVAKUASI → RING", 232, 554);
 }
 
 // Ring target evakuasi berdenyut + strip runway perspektif di depan pesawat.
@@ -280,8 +392,17 @@ function drawSarAircraft(ctx, campaign, timeSec, variant) {
   ctx.restore();
 }
 
-// Partikel abu melayang melintasi frame.
-function drawAshParticles(ctx, timeSec) {
+// Streak angin dan partikel abu melintasi frame: garis mendatar tipis
+// menunjukkan arah tiupan front, bintik abu menunjukkan densitasnya.
+function drawWindStreaksAndAsh(ctx, timeSec) {
+  ctx.strokeStyle = "rgba(245,234,217,0.34)";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 22; i++) {
+    const x = ((i * 211 + timeSec * (90 + (i % 4) * 26)) % (VIEW_W + 160)) - 80;
+    const y = 120 + ((i * 67) % 420);
+    const len = 34 + (i % 4) * 16;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y - 4); ctx.stroke();
+  }
   ctx.fillStyle = "rgba(232,220,205,0.75)";
   for (let i = 0; i < 90; i++) {
     const x = ((i * 149 + timeSec * (30 + (i % 5) * 9)) % (VIEW_W + 40)) - 20;

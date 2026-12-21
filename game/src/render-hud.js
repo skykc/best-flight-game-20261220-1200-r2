@@ -3,7 +3,7 @@
 // jam erupsi, checklist, radio SAR, dan forecast yang aritmetikanya tutup.
 
 import { PALETTE, VIEW_W, VIEW_H } from "./render-world.js";
-import { scaleStripText, formatId, frontDecisionChoices, activeFuelPlan } from "./game-state.js";
+import { scaleStripText, formatId, frontDecisionChoices, activeFuelPlan, routeLegForecast, recorderTrace } from "./game-state.js";
 import { goAroundCost } from "./flight-model.js";
 import { totalDragPct } from "./physics-ash-engine.js";
 
@@ -126,8 +126,8 @@ function drawCoverHeader(ctx, campaign) {
 // Kolom instrumen kiri cover: tape + gauge menyala.
 function drawInstrumentColumn(ctx, campaign) {
   const f = campaign.flight;
-  drawTape(ctx, 16, 150, "ALTITUDE", f.altitudeM, "meter", 60);
-  drawTape(ctx, 118, 150, "SPEED", f.speedKt, "knot", 10);
+  drawTape(ctx, 16, 150, "KETINGGIAN", f.altitudeM, "meter", 60);
+  drawTape(ctx, 118, 150, "KECEPATAN", f.speedKt, "knot", 10);
   drawPanel(ctx, 16, 330, 194, 196, "MESIN BERABU");
   const drag = totalDragPct(f);
   drawGaugeBar(ctx, 30, 380, 166, "EGT", `${Math.round(f.egtC)}°C`, f.egtC / 760, f.egtC > 670 ? PALETTE.bad : PALETTE.warn);
@@ -138,33 +138,47 @@ function drawInstrumentColumn(ctx, campaign) {
   drawGaugeBar(ctx, 30, 562, 166, "BAHAN BAKAR", `${Math.round(f.fuelL)} L`, f.fuelL / 700, PALETTE.warn);
   ctx.fillStyle = PALETTE.dim;
   ctx.font = "14px system-ui, sans-serif";
-  ctx.fillText(`DAMAGE ${f.damagePct}% · drag +${drag.damageDrag}%`, 30, 592);
+  ctx.fillText(`KERUSAKAN ${f.damagePct}% · drag +${drag.damageDrag}%`, 30, 592);
 }
 
 // Panel keputusan kanan cover: dua pilihan dengan forecast tutup aritmetika.
+// Menit total dan menit di dalam abu selalu disebut dua-duanya, supaya
+// pengali laju EGT terbaca jelas: yang memanaskan mesin hanya menit di abu.
 function drawDecisionPanel(ctx, campaign) {
   const [pierce, detour] = frontDecisionChoices(campaign);
   drawPanel(ctx, 872, 126, 392, 316, "DECISION — FRONT ABU DI DEPAN");
-  ctx.font = "15px system-ui, sans-serif";
-  let y = 182;
+  let y = 178;
   for (const [choice, key, color] of [[pierce, "[1]", PALETTE.bad], [detour, "[2]", PALETTE.good]]) {
     ctx.fillStyle = color;
-    ctx.font = "bold 18px system-ui, sans-serif";
-    ctx.fillText(`${key} ${choice.label} · ${choice.totalMinutes} mnt`, 890, y);
+    ctx.font = "bold 17.5px system-ui, sans-serif";
+    ctx.fillText(`${key} ${choice.label}`, 890, y);
     ctx.fillStyle = PALETTE.ink;
-    ctx.font = "15.5px system-ui, sans-serif";
-    ctx.fillText(`EGT ${choice.egtStart} + ${choice.egtPerMin}°/mnt × ${choice.ashMinutes} = ${choice.egtEnd}°C`, 890, y + 24);
-    ctx.fillText(`Daya ${choice.powerStart}% − ${choice.powerLoss}% = ${choice.powerEnd}% · Filter ${choice.filterStart}% − ${choice.filterLoss}% = ${choice.filterEnd}%`, 890, y + 46);
-    ctx.fillText(`Fuel ${choice.fuelStart} − ${choice.fuelBurn} = ${choice.fuelEnd} L · jendela sisa ${choice.windowLeftMin} mnt`, 890, y + 68);
-    y += 104;
+    ctx.font = "15px system-ui, sans-serif";
+    ctx.fillText(`${choice.totalMinutes} mnt total · ${choice.ashMinutes} mnt di dalam abu`, 890, y + 20);
+    ctx.fillText(`EGT ${choice.egtStart} + ${choice.egtPerMin}°/mnt × ${choice.ashMinutes} mnt abu = ${choice.egtEnd}°C`, 890, y + 40);
+    ctx.fillText(`Daya ${choice.powerStart}% − ${choice.powerLoss}% = ${choice.powerEnd}% · Filter ${choice.filterStart}% − ${choice.filterLoss}% = ${choice.filterEnd}%`, 890, y + 60);
+    ctx.fillText(`Bahan bakar ${choice.fuelStart} − ${choice.fuelBurn} = ${choice.fuelEnd} L · jendela sisa ${choice.windowLeftMin} mnt`, 890, y + 80);
+    y += 102;
   }
-  ctx.fillStyle = PALETTE.warn;
-  ctx.font = "bold 15px system-ui, sans-serif";
-  ctx.fillText("Terobos cepat, mesin panas.", 890, y + 2);
-  ctx.fillText("Memutar aman, jendela menipis.", 890, y + 24);
-  ctx.fillStyle = PALETTE.dim;
+  drawRouteLegForecastStrip(ctx, campaign, 890, y - 6);
+}
+
+// Strip forecast per leg route terobos di kaki panel keputusan: angin,
+// densitas abu, dan menit tiap leg; jumlah menit leg = total terobos.
+function drawRouteLegForecastStrip(ctx, campaign, x, y) {
+  const forecast = routeLegForecast(campaign);
+  ctx.fillStyle = PALETTE.cyan;
+  ctx.font = "bold 14px system-ui, sans-serif";
+  const legMinutes = forecast.legs.map((leg) => leg.minutes).join(" + ");
+  ctx.fillText(`FORECAST LEG TEROBOS · ${legMinutes} = ${forecast.totalMinutes} mnt`, x, y);
   ctx.font = "14px system-ui, sans-serif";
-  ctx.fillText("1.728 sortie dari kombinasi misi × route × abu.", 890, y + 46);
+  forecast.legs.forEach((leg, i) => {
+    const density = String(leg.ashDensity).replace(".", ",");
+    ctx.fillStyle = i === 1 ? PALETTE.bad : PALETTE.ink;
+    ctx.fillText(
+      `${leg.name} ${leg.minutes} mnt · angin ${leg.windKt} kt · abu ${density} · ${leg.note}`,
+      x, y + 20 + i * 19);
+  });
 }
 
 // Checklist misi + radio SAR bernama di bawah kanan.
@@ -198,6 +212,48 @@ export function drawCoverHud(ctx, campaign) {
   drawScaleFooter(ctx);
 }
 
+// Grafik recorder dua garis: EGT memanjat menuju batas aman, filter
+// menurun sejak lepas posko. Sumbu dan nilai ujung diberi label angka.
+function drawRecorderEgtFilterGraph(ctx, campaign, x, y, w, h) {
+  const trace = recorderTrace(campaign);
+  ctx.fillStyle = PALETTE.panelEdge;
+  ctx.font = "bold 14px system-ui, sans-serif";
+  ctx.fillText("RECORDER SORTIE · EGT naik, filter turun", x, y);
+  const plotX = x + 6, plotY = y + 12, plotW = w - 66, plotH = h - 34;
+  ctx.fillStyle = "rgba(255,255,255,0.07)";
+  roundRect(ctx, plotX, plotY, plotW, plotH, 8); ctx.fill();
+  ctx.strokeStyle = "rgba(255,107,94,0.8)";
+  ctx.setLineDash([6, 5]);
+  const limitY = plotY + plotH - ((trace.egtLimitC - 570) / 150) * plotH;
+  ctx.beginPath(); ctx.moveTo(plotX, limitY); ctx.lineTo(plotX + plotW, limitY); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = PALETTE.bad;
+  ctx.font = "12.5px system-ui, sans-serif";
+  ctx.fillText(`batas EGT ${trace.egtLimitC}°C`, plotX + 8, limitY - 6);
+  const drawLine = (valueOf, min, max, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    trace.points.forEach((point, i) => {
+      const px = plotX + (point.minute / 8) * plotW;
+      const py = plotY + plotH - ((valueOf(point) - min) / (max - min)) * plotH;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+  };
+  drawLine((p) => p.egtC, 570, 720, PALETTE.bad);
+  drawLine((p) => p.filterPct, 40, 110, PALETTE.cyan);
+  const last = trace.points[trace.points.length - 1];
+  ctx.fillStyle = PALETTE.bad;
+  ctx.font = "bold 13px system-ui, sans-serif";
+  ctx.fillText(`EGT ${trace.startEgt}→${last.egtC}°C`, plotX, y + h - 2);
+  ctx.fillStyle = PALETTE.cyan;
+  ctx.fillText(`filter ${trace.startFilter}→${last.filterPct}%`, plotX + 132, y + h - 2);
+  ctx.fillStyle = PALETTE.dim;
+  ctx.font = "12.5px system-ui, sans-serif";
+  ctx.fillText("menit 0→8", plotX + plotW - 58, plotY + plotH - 6);
+}
+
 // HUD kokpit final approach: kerusakan fisik, downdraught, commit/go-around.
 export function drawCockpitHud(ctx, campaign) {
   const f = campaign.flight;
@@ -213,19 +269,22 @@ export function drawCockpitHud(ctx, campaign) {
   ctx.font = "16px system-ui, sans-serif";
   ctx.fillText("Downdraught −4,2 m/dtk · crosswind 18 kt · abu menyumbat filter, EGT terus naik selama approach.", 18, 54);
   drawHeadingStrip(ctx, f.headingDeg);
-  // Panel kerusakan fisik kiri.
-  drawPanel(ctx, 16, 126, 330, 300, "KERUSAKAN FISIK TERUKUR");
-  drawGaugeBar(ctx, 32, 178, 298, "EGT MESIN", `${Math.round(f.egtC)}°C`, f.egtC / 760, PALETTE.bad);
-  drawGaugeBar(ctx, 32, 220, 298, "FILTER TERSISA", `${Math.round(f.filterPct)}%`, f.filterPct / 100, PALETTE.cyan);
-  drawGaugeBar(ctx, 32, 262, 298, "DAYA TERSEDIA", `${Math.round(f.powerPct)}%`, f.powerPct / 100, PALETTE.good);
-  drawGaugeBar(ctx, 32, 304, 298, "DRAG TOTAL", `${drag.total}%`, drag.total / 30, PALETTE.warn);
+  // Panel kerusakan fisik kiri: gauge, rincian drag terbungkus rapi di
+  // dalam panel, dan grafik recorder EGT/filter sepanjang sortie.
+  drawPanel(ctx, 16, 126, 356, 412, "KERUSAKAN FISIK TERUKUR");
+  drawGaugeBar(ctx, 32, 176, 324, "EGT MESIN", `${Math.round(f.egtC)}°C`, f.egtC / 760, PALETTE.bad);
+  drawGaugeBar(ctx, 32, 216, 324, "FILTER TERSISA", `${Math.round(f.filterPct)}%`, f.filterPct / 100, PALETTE.cyan);
+  drawGaugeBar(ctx, 32, 256, 324, "DAYA TERSEDIA", `${Math.round(f.powerPct)}%`, f.powerPct / 100, PALETTE.good);
+  drawGaugeBar(ctx, 32, 296, 324, "DRAG TOTAL", `${drag.total}%`, drag.total / 30, PALETTE.warn);
   ctx.fillStyle = PALETTE.ink;
-  ctx.font = "15.5px system-ui, sans-serif";
-  ctx.fillText(`Drag = dasar ${drag.base}% + damage ${drag.damageDrag}% + fault ${drag.faultDrag}% = ${drag.total}%`, 32, 352);
-  ctx.fillText(`Damage ${f.damagePct}% · fault: filter jenuh, radiator kerak`, 32, 376);
-  ctx.fillText(`Sink ${f.verticalSpeedMs.toFixed(1)} m/dtk · speed ${Math.round(f.speedKt)} kt · alt ${Math.round(f.altitudeM)} m`, 32, 400);
+  ctx.font = "15px system-ui, sans-serif";
+  ctx.fillText(`Drag = dasar ${drag.base}% + kerusakan ${drag.damageDrag}%`, 32, 340);
+  ctx.fillText(`+ fault ${drag.faultDrag}% = ${drag.total}% · kerusakan ${f.damagePct}%`, 32, 362);
+  ctx.fillText("Fault aktif: filter jenuh, radiator kerak.", 32, 384);
+  ctx.fillText(`Turun ${String(f.verticalSpeedMs.toFixed(1)).replace(".", ",")} m/dtk · ${Math.round(f.speedKt)} kt · alt ${Math.round(f.altitudeM)} m`, 32, 406);
+  drawRecorderEgtFilterGraph(ctx, campaign, 32, 424, 324, 96);
   // Panel keputusan kanan.
-  drawPanel(ctx, 934, 126, 330, 300, "DECISION — COMMIT / GO-AROUND");
+  drawPanel(ctx, 908, 126, 356, 412, "DECISION — COMMIT / GO-AROUND");
   ctx.fillStyle = PALETTE.good;
   ctx.font = "bold 18px system-ui, sans-serif";
   ctx.fillText("[1] COMMIT mendarat sekarang", 950, 182);
@@ -243,8 +302,17 @@ export function drawCockpitHud(ctx, campaign) {
   ctx.fillText(`EGT ${Math.round(f.egtC)} + ${goAround.egtRiseC} = ${goAround.egtAfterC}°C`, 950, 338);
   ctx.fillText(`Jendela ${Math.round(f.windowMin)} − ${goAround.windowCostMin} = ${goAround.windowAfterMin} menit`, 950, 360);
   ctx.fillStyle = PALETTE.dim;
-  ctx.fillText(`Fuel plan ${plan.outbound} + ${plan.goAroundReserve} + ${plan.returnReserve} = ${plan.needed} L`, 950, 392);
+  ctx.font = "14.5px system-ui, sans-serif";
+  ctx.fillText(`Rencana bahan bakar ${plan.outbound} + ${plan.goAroundReserve} + ${plan.returnReserve} = ${plan.needed} L`, 950, 392);
   ctx.fillText(`Margin tangki ${plan.margin} L di atas rencana.`, 950, 414);
+  ctx.fillStyle = PALETTE.cyan;
+  ctx.font = "bold 14.5px system-ui, sans-serif";
+  ctx.fillText("FORECAST APPROACH · angin + abu per leg", 950, 448);
+  ctx.fillStyle = PALETTE.ink;
+  ctx.font = "14.5px system-ui, sans-serif";
+  ctx.fillText("Leg ring 2 mnt · crosswind 18 kt · abu 0,20", 950, 472);
+  ctx.fillText(`Commit: EGT ${Math.round(f.egtC)} + 5 = ${Math.round(f.egtC) + 5}°C saat sentuh ring`, 950, 496);
+  ctx.fillText("Downdraught −4,2 m/dtk di atas jurang lahar.", 950, 520);
   // Strip bawah: radio + kontrol.
   ctx.fillStyle = "rgba(12,10,24,0.88)";
   roundRect(ctx, 230, 612, 820, 56, 10); ctx.fill();
