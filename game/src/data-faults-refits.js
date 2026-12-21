@@ -108,7 +108,7 @@ export function refitEffectLabel(refit) {
     case "Avionik": return `error heading −${(e / 10).toFixed(1).replace(".", ",")}°`;
     case "Rangka": return `drag rangka ${e}% · jelajah lebih ringan`;
     case "Medis": return `korban stabil +${e * 10} mnt · tandu siap`;
-    default: return `efek ${e}`;
+    default: return "efek gauge terukur";
   }
 }
 
