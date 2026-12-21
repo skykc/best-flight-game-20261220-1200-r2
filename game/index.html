@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KABUT PUNCAK AGUNG — abu menyumbat filter, mesin memanas: 1.728 sortie, 132 route, 12 jenis misi, 42 fault, 48 refit</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #171126; color: #f5ead9;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1280px; margin: 0 auto; padding: 10px; box-sizing: border-box; }
+  canvas { width: 100%; height: auto; display: block; border-radius: 10px;
+    box-shadow: 0 12px 44px rgba(0,0,0,0.55); background: #2b2340; }
+  #controls { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 10px 4px 2px;
+    font-size: 15px; line-height: 1.45; }
+  #controls b { color: #ffb35c; }
+  h1 { font-size: 19px; margin: 2px 4px 8px; color: #ffe3ae; }
+  body.shot main { max-width: none; padding: 0; }
+  body.shot h1, body.shot #controls { display: none; }
+  body.shot canvas { border-radius: 0; box-shadow: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="game-title">KABUT PUNCAK AGUNG — abu menyumbat filter, mesin memanas</h1>
+  <canvas id="game" width="1280" height="720"></canvas>
+  <div id="controls">
+    <span><b>W/S</b> throttle</span>
+    <span><b>↑/↓</b> pitch</span>
+    <span><b>←/→ atau A/D</b> belok</span>
+    <span><b>Mouse tahan+geser</b> belok</span>
+    <span><b>1/2 atau klik</b> keputusan berbiaya</span>
+    <span><b>B</b> buang beban</span>
+    <span><b>G</b> go-around</span>
+    <span><b>F</b> terbang · <b>K</b> kokpit · <b>C</b> codex · <b>H</b> hangar</span>
+    <span><b>Spasi</b> jeda</span>
+  </div>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
